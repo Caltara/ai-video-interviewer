@@ -1,0 +1,52 @@
+import { useState, useEffect } from "react";
+import axios from "../services/api";
+
+export default function Interviewer({ interviewId }) {
+  const [questions, setQuestions] = useState([]);
+  const [current, setCurrent] = useState(0);
+  const [companyIntro, setCompanyIntro] = useState('');
+
+  useEffect(() => {
+    if(!interviewId) return;
+    axios.get(`/interview/${interviewId}`).then(res => {
+      setQuestions(res.data.questions || []);
+      setCompanyIntro(res.data.company_intro || '');
+    }).catch(console.error);
+  }, [interviewId]);
+
+  const playText = async (text) => {
+    try{
+      const audioRes = await axios.post("/generate-voice", { text }, { responseType: "arraybuffer" });
+      const blob = new Blob([audioRes.data], { type: "audio/mpeg" });
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      await audio.play();
+    }catch(err){
+      console.error(err);
+      alert('Voice generation failed. Check backend ElevenLabs config.');
+    }
+  };
+
+  const next = () => setCurrent(c => Math.min(c+1, questions.length-1));
+
+  return (
+    <div>
+      <div style={{padding:12, border:'1px solid #ddd', borderRadius:8}}>
+        <h3>Company Intro</h3>
+        <p>{companyIntro}</p>
+        <button onClick={() => playText(companyIntro)}>ð Play Intro</button>
+      </div>
+
+      {questions.length > 0 && (
+        <div style={{marginTop:16, padding:12, border:'1px solid #ddd', borderRadius:8}}>
+          <h4>Question {current+1}</h4>
+          <p>{questions[current]}</p>
+          <div style={{marginTop:8}}>
+            <button onClick={() => playText(questions[current])}>ð Play Question</button>
+            <button onClick={next} style={{marginLeft:8}}>Next Question</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
